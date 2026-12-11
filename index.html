@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261113-210051">
+<meta name="build" content="20261211-140130">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Taskist</title>
 <meta name="theme-color" content="#000000" id="mtc">
@@ -109,6 +109,8 @@ svg{display:block}
 .pop button{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;font-size:16px;padding:13px 22px;position:relative}
 .pop button+button:before{content:'';position:absolute;top:0;left:22px;right:22px;height:1px;background:var(--ln)}
 .pop button.dan{color:var(--red)}
+.pop.ctx{min-width:210px;border-radius:14px;padding:5px 0}.pop.ctx button{font-size:14px;padding:9px 18px}.pop.ctx button+button:before{left:18px;right:18px}.pop.ctx button:hover{background:rgba(127,127,127,.12)}
+.card.ctxon,.trow.ctxon{outline:2px solid var(--ac);outline-offset:-2px}
 .pop .ck{color:var(--ac)}
 /* bottom sheet */
 .sheet{position:fixed;z-index:51;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom) + var(--kb));max-width:620px;margin:0 auto;background:var(--pop);border-radius:24px;padding:10px 0 6px;box-shadow:var(--sh);animation:su .22s cubic-bezier(.2,.8,.2,1);max-height:80vh;overflow:auto}
@@ -1177,10 +1179,32 @@ document.addEventListener('pointerdown',function(e){if(!e.target.closest||!e.tar
  var x=e.clientX,y=e.clientY;chkX=x;chkY=y;clearTimeout(chkLp);chkLp=setTimeout(function(){dArm={kind:'chk',el:li,x:x,y:y};li.classList.add('lift');if(navigator.vibrate)try{navigator.vibrate(12)}catch(e2){}},380);
  function cl(){clearTimeout(chkLp);li.classList.remove('lift');document.removeEventListener('pointerup',cl,true)}document.addEventListener('pointerup',cl,true)});
 var chkX=0,chkY=0;document.addEventListener('pointermove',function(e){if(chkLp&&!dArm&&!DRG&&(Math.abs(e.clientX-chkX)>8||Math.abs(e.clientY-chkY)>8)){clearTimeout(chkLp)}},{passive:true});
-document.addEventListener('pointerdown',function(e){var c=e.target.closest('.card,.trow');if(!c||selMode||(tab!=='notes'&&tab!=='todos')||e.target.closest('.tc'))return;lpFired=false;lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);lpT=setTimeout(function(){lpFired=true;if(c.dataset.id&&!(tab==='notes'&&filt==='trash'))dArm={kind:'list',id:c.dataset.id,x:lpX,y:lpY};if(navigator.vibrate)try{navigator.vibrate(12)}catch(x){}if(tab==='notes'&&filt==='trash'){enterSel(c.dataset.id);return}enterSel(c.dataset.id)},480)});
+document.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse'&&e.button!==0)return;var c=e.target.closest('.card,.trow');if(!c||selMode||(tab!=='notes'&&tab!=='todos')||e.target.closest('.tc'))return;lpFired=false;lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);lpT=setTimeout(function(){lpFired=true;if(c.dataset.id&&!(tab==='notes'&&filt==='trash'))dArm={kind:'list',id:c.dataset.id,x:lpX,y:lpY};if(navigator.vibrate)try{navigator.vibrate(12)}catch(x){}if(tab==='notes'&&filt==='trash'){enterSel(c.dataset.id);return}enterSel(c.dataset.id)},480)});
 document.addEventListener('pointermove',function(e){if(lpT&&(Math.abs(e.clientX-lpX)>8||Math.abs(e.clientY-lpY)>8)){clearTimeout(lpT);lpT=null}});
 ['pointerup','pointercancel'].forEach(function(t){document.addEventListener(t,function(){clearTimeout(lpT);lpT=null})});
 document.addEventListener('contextmenu',function(e){if(e.target.closest('.card,.trow'))e.preventDefault()});
+/* ---------- right-click menu (desktop, home lists) ---------- */
+function ctxAnchor(x,y){var a=$('#ctxA');if(!a){a=document.createElement('div');a.id='ctxA';a.style.cssText='position:fixed;width:1px;height:1px;pointer-events:none;opacity:0';document.body.appendChild(a)}a.style.left=x+'px';a.style.top=y+'px';return a}
+function ctxDel(id){sureDlg(tab==='todos'?'This to-do will be deleted.':'This note will move to Recently deleted.',function(){sel={};sel[id]=1;selSure=true;try{selAct('sdel')}finally{selSure=false}})}
+function dupFromList(n){var now=Date.now(),c=JSON.parse(JSON.stringify(n));c.id=uid();c.title=((n.title||'').trim()||noteInfo(n).title||'Untitled')+' COPY';c.created=now;c.updated=now;c.del=0;c.pin=0;delete c.tid;delete c.day;delete c.tv;
+ var i=S.notes.indexOf(n);if(i>-1)S.notes.splice(i,0,c);else S.notes.unshift(c);save();render();toast('Note duplicated');if(window.TKSYNC)TKSYNC.soon()}
+document.addEventListener('contextmenu',function(e){
+ if(!matchMedia('(hover:hover) and (pointer:fine)').matches||(tab!=='notes'&&tab!=='todos')||selMode)return;
+ if(!$('#ed').hidden||layers.length||e.target.closest('input,textarea,[contenteditable=true]'))return;
+ var c=e.target.closest('#main .card[data-id],#main .trow[data-id]'),inMain=e.target.closest('#main,.wrap')||e.target===document.body||e.target===document.documentElement;if(e.target.closest('#nav,button,a,input,.chip'))inMain=false;if(!c&&!inMain)return;
+ e.preventDefault();clearTimeout(lpT);lpT=null;var A=ctxAnchor(e.clientX,e.clientY),one=function(id,a,btn){sel={};sel[id]=1;selAct(a,btn);if(!selMode)sel={}},items;
+ if(!c){items=[{t:tab==='notes'?'New note':'New to-do',f:function(){$('#fab').click()}},{t:'Select',f:function(){enterSel()}}];popMenu(A,items,{left:true,cls:'ctx'});return}
+ var id=c.dataset.id;
+ if(tab==='notes'){var n=S.notes.filter(function(x){return x.id===id})[0];if(!n)return;
+  if(n.del)items=[{t:'Restore',f:function(){one(id,'srest')}},{t:'Delete for good',dan:1,f:function(){one(id,'sdelf')}}];
+  else items=[{t:'Open',f:function(){openNote(n)}},{t:n.pin?'Unpin':'Pin to top',f:function(){one(id,'spin')}},{t:n.star?'Unstar':'Star',f:function(){one(id,'sstar')}},
+   {t:'Priority…',f:function(){one(id,'spri',A)}},{t:n.cat?'Move to section…':'Add to section…',f:function(){one(id,'smove')}},{t:'Duplicate',f:function(){dupFromList(n)}},
+   {t:'Select',f:function(){enterSel(id)}},{t:'Delete',dan:1,f:function(){ctxDel(id)}}]}
+ else{var t=S.todos.filter(function(x){return x.id===id})[0];if(!t)return;
+  items=[{t:'Open',f:function(){todoSheet(t)}},{t:t.done?'Mark not done':'Mark done',f:function(){toggleTodo(id)}},{t:'Priority…',f:function(){one(id,'spri',A)}},
+   {t:t.cat?'Move to section…':'Add to section…',f:function(){one(id,'smove')}},{t:'Select',f:function(){enterSel(id)}},{t:'Delete',dan:1,f:function(){ctxDel(id)}}]}
+ c.classList.add('ctxon');popMenu(A,items,{left:true,cls:'ctx',onClose:function(){c.classList.remove('ctxon')}});
+});
 /* ---------- global clicks ---------- */
 document.addEventListener('click',function(e){
  var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a;
